@@ -10,6 +10,16 @@ import asyncio
 import logging
 from datetime import datetime, timedelta
 from typing import Optional, Dict, Any, List
+from pathlib import Path
+
+# محاولة تحميل python-dotenv
+try:
+    from dotenv import load_dotenv
+    # تحميل من ملف .env في نفس المجلد
+    env_path = Path(__file__).parent / ".env"
+    load_dotenv(env_path)
+except ImportError:
+    pass  # dotenv غير مثبت، سنستخدم متغيرات البيئة المباشرة
 
 import httpx
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
@@ -18,11 +28,11 @@ from telegram.constants import ParseMode
 
 # ===================== التهيئة والإعدادات =====================
 
-# متغيرات البيئة - يجب تعيينها قبل التشغيل
-BOT_TOKEN = os.getenv("BOT_TOKEN", "YOUR_BOT_TOKEN_HERE")
-SUPABASE_URL = os.getenv("SUPABASE_URL", "YOUR_SUPABASE_URL")
-SUPABASE_SERVICE_KEY = os.getenv("SUPABASE_SERVICE_KEY", "YOUR_SUPABASE_SERVICE_KEY")
-ADMIN_TELEGRAM_IDS = os.getenv("ADMIN_TELEGRAM_IDS", "").split(",")  # أيديات الأدمنيز مفصولة بفاصلة
+# متغيرات البيئة - تُقرأ من ملف .env أو متغيرات النظام
+BOT_TOKEN = os.getenv("BOT_TOKEN", "")
+SUPABASE_URL = os.getenv("SUPABASE_URL", os.getenv("VITE_SUPABASE_URL", ""))
+SUPABASE_SERVICE_KEY = os.getenv("SUPABASE_SERVICE_KEY", os.getenv("VITE_SUPABASE_ANON_KEY", ""))
+ADMIN_TELEGRAM_IDS = os.getenv("ADMIN_TELEGRAM_IDS", os.getenv("ADMIN_ID", "")).split(",")
 
 # إعدادات الـ API
 API_HEADERS = {
@@ -1116,22 +1126,48 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 def main():
     """تشغيل البوت"""
+    print("\n" + "="*50)
+    print("   VIP Admin Telegram Bot")
+    print("   بوت تلغرام للأدارة")
+    print("="*50 + "\n")
+
     # التحقق من الإعدادات
-    if BOT_TOKEN == "YOUR_BOT_TOKEN_HERE":
-        logger.error("يرجى تعيين BOT_TOKEN!")
-        return
+    errors = []
 
-    if SUPABASE_URL == "YOUR_SUPABASE_URL":
-        logger.error("يرجى تعيين SUPABASE_URL!")
-        return
+    if not BOT_TOKEN:
+        errors.append("BOT_TOKEN - توكن البوت من @BotFather")
 
-    if SUPABASE_SERVICE_KEY == "YOUR_SUPABASE_SERVICE_KEY":
-        logger.error("يرجى تعيين SUPABASE_SERVICE_KEY!")
-        return
+    if not SUPABASE_URL:
+        errors.append("SUPABASE_URL أو VITE_SUPABASE_URL - رابط Supabase")
+
+    if not SUPABASE_SERVICE_KEY:
+        errors.append("SUPABASE_SERVICE_KEY أو VITE_SUPABASE_ANON_KEY - مفتاح Supabase")
 
     if not ADMIN_TELEGRAM_IDS or ADMIN_TELEGRAM_IDS[0] == "":
-        logger.error("يرجى تعيين ADMIN_TELEGRAM_IDS!")
+        errors.append("ADMIN_TELEGRAM_IDS أو ADMIN_ID - أيدي التلغرام الخاص بك")
+
+    if errors:
+        print("❌ متغيرات مفقودة!\n")
+        print("أضف هذه المتغيرات إلى ملف .env أو عينها كمتغيرات بيئة:\n")
+        for e in errors:
+            print(f"   • {e}")
+        print("\n" + "="*50)
+        print("مثال لملف .env:")
+        print("="*50)
+        print("""
+BOT_TOKEN=123456789:ABCdefGHIjklMNOpqrsTUVwxyz
+SUPABASE_URL=https://xxxx.supabase.co
+SUPABASE_SERVICE_KEY=eyJhbGciOiJIU...
+ADMIN_TELEGRAM_IDS=123456789
+""")
+        print("للحصول على أيدي تلغرامك: افتح @userinfobot وأرسل /start")
+        print("="*50 + "\n")
         return
+
+    print(f"✅ SUPABASE_URL: {SUPABASE_URL[:30]}...")
+    print(f"✅ ADMIN_IDS: {ADMIN_TELEGRAM_IDS}")
+    print(f"✅ BOT_TOKEN: {'*' * 20}")
+    print("\n🚀 جاري التشغيل...\n")
 
     # إنشاء التطبيق
     app = Application.builder().token(BOT_TOKEN).build()
@@ -1141,7 +1177,7 @@ def main():
     app.add_handler(CallbackQueryHandler(button_handler))
 
     # تشغيل البوت
-    logger.info("بدء تشغيل البوت...")
+    logger.info("Bot is running...")
     app.run_polling(allowed_updates=Update.ALL_TYPES)
 
 
